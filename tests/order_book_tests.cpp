@@ -150,6 +150,15 @@ TEST(OrderBook, DepthIsBestFirstAndTruncated) {
     EXPECT_TRUE(book.getMarketDepth(Side::Buy, 0).empty());
 }
 
+TEST(OrderBook, MovesButDoesNotCopy) {
+    static_assert(!std::is_copy_constructible_v<OrderBook>);
+    OrderBook source = sample();
+    OrderBook book = std::move(source);
+    EXPECT_TRUE(book.checkInvariants());
+    EXPECT_EQ(book.deleteOrder(1), Ok);
+    EXPECT_TRUE(book.checkInvariants());
+}
+
 TEST(OrderBook, CrossedBookIsLegal) {
     OrderBook book;
     EXPECT_EQ(book.addOrder(sell(1, 100, 5)), Ok);

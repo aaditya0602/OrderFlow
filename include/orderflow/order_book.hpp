@@ -13,6 +13,11 @@ namespace orderflow {
 // id index holding list iterators so no operation scans the book.
 class OrderBook {
 public:
+    // Move-only: a copied index would still point into the original's lists.
+    OrderBook() = default;
+    OrderBook(OrderBook&&) = default;
+    OrderBook& operator=(OrderBook&&) = default;
+
     BookStatus addOrder(const Order& order);
     BookStatus cancelOrder(OrderId id, Quantity quantity);
     BookStatus deleteOrder(OrderId id);

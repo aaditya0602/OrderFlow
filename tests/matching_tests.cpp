@@ -2,13 +2,20 @@
 
 #include <random>
 
+#include "orderflow/fast_order_book.hpp"
 #include "orderflow/matching_engine.hpp"
 #include "orderflow/order_book.hpp"
 
 namespace orderflow {
 namespace {
 
-using Engine = MatchingEngine<OrderBook>;
+template <class Book>
+class Matching : public testing::Test {
+protected:
+    MatchingEngine<Book> engine;
+};
+using Books = testing::Types<OrderBook, FastOrderBook>;
+TYPED_TEST_SUITE(Matching, Books);
 
 Order buy(OrderId id, Price price, Quantity quantity) {
     return {id, id, price, quantity, Side::Buy};
@@ -17,8 +24,8 @@ Order sell(OrderId id, Price price, Quantity quantity) {
     return {id, id, price, quantity, Side::Sell};
 }
 
-TEST(Matching, WorkedExample) {
-    Engine engine;
+TYPED_TEST(Matching, WorkedExample) {
+    auto& engine = this->engine;
     engine.submitLimit(sell(1, 1'000'300, 300));
     engine.submitLimit(sell(2, 1'000'500, 450));
 
@@ -36,8 +43,8 @@ TEST(Matching, WorkedExample) {
     EXPECT_EQ(engine.book().getBestAsk(), (LevelView{1'000'500, 300, 1}));
 }
 
-TEST(Matching, PriceThenTimePriority) {
-    Engine engine;
+TYPED_TEST(Matching, PriceThenTimePriority) {
+    auto& engine = this->engine;
     engine.submitLimit(buy(1, 99, 10));
     engine.submitLimit(buy(2, 100, 10));
     engine.submitLimit(buy(3, 100, 10));
@@ -50,8 +57,8 @@ TEST(Matching, PriceThenTimePriority) {
     EXPECT_EQ(engine.book().findOrder(1), buy(1, 99, 5));
 }
 
-TEST(Matching, LimitNeverTradesThroughAndRestsRemainder) {
-    Engine engine;
+TYPED_TEST(Matching, LimitNeverTradesThroughAndRestsRemainder) {
+    auto& engine = this->engine;
     engine.submitLimit(sell(1, 100, 10));
     engine.submitLimit(sell(2, 102, 10));
 
@@ -64,16 +71,16 @@ TEST(Matching, LimitNeverTradesThroughAndRestsRemainder) {
     EXPECT_EQ(engine.book().getSpread(), 1);
 }
 
-TEST(Matching, RemainderRestsBehindExistingOrders) {
-    Engine engine;
+TYPED_TEST(Matching, RemainderRestsBehindExistingOrders) {
+    auto& engine = this->engine;
     engine.submitLimit(buy(1, 100, 10));
     engine.submitLimit(buy(2, 100, 10));
     EXPECT_EQ(engine.book().bestOrder(Side::Buy)->id, 1u);
     EXPECT_EQ(engine.submitLimit(sell(3, 100, 10)).fills.at(0).maker_id, 1u);
 }
 
-TEST(Matching, MarketWithInsufficientLiquidityIsCancelled) {
-    Engine engine;
+TYPED_TEST(Matching, MarketWithInsufficientLiquidityIsCancelled) {
+    auto& engine = this->engine;
     EXPECT_EQ(engine.submitMarket(1, Side::Sell, 5, 0).status, OrderStatus::Cancelled);
     engine.submitLimit(buy(2, 100, 10));
     engine.submitLimit(buy(3, 90, 10));
@@ -86,8 +93,8 @@ TEST(Matching, MarketWithInsufficientLiquidityIsCancelled) {
     EXPECT_EQ(engine.book().orderCount(), 0u);
 }
 
-TEST(Matching, Rejects) {
-    Engine engine;
+TYPED_TEST(Matching, Rejects) {
+    auto& engine = this->engine;
     engine.submitLimit(sell(1, 100, 10));
     const std::uint64_t before = stateHash(engine.book());
     const auto expectRejected = [](const ExecutionReport& report, BookStatus reason,
@@ -107,16 +114,16 @@ TEST(Matching, Rejects) {
     EXPECT_EQ(stateHash(engine.book()), before);
 }
 
-TEST(Matching, Cancel) {
-    Engine engine;
+TYPED_TEST(Matching, Cancel) {
+    auto& engine = this->engine;
     engine.submitLimit(sell(1, 100, 10));
     EXPECT_EQ(engine.cancel(1), BookStatus::Ok);
     EXPECT_EQ(engine.cancel(1), BookStatus::UnknownOrderId);
     EXPECT_EQ(engine.book().orderCount(), 0u);
 }
 
-TEST(Matching, EstimateWalksDeepBooksWithoutMutating) {
-    Engine engine;
+TYPED_TEST(Matching, EstimateWalksDeepBooksWithoutMutating) {
+    auto& engine = this->engine;
     for (OrderId id = 1; id <= 100; ++id)
         engine.submitLimit(sell(id, static_cast<Price>(100 + id), 2));
     const std::uint64_t before = stateHash(engine.book());
@@ -134,10 +141,10 @@ TEST(Matching, EstimateWalksDeepBooksWithoutMutating) {
     EXPECT_EQ(stateHash(engine.book()), before);
 }
 
-TEST(Matching, RandomizedConservationAndNeverCrossed) {
+TYPED_TEST(Matching, RandomizedConservationAndNeverCrossed) {
     std::mt19937_64 rng(7);
     const auto pick = [&rng](std::uint64_t bound) { return rng() % bound; };
-    Engine engine;
+    auto& engine = this->engine;
     std::uint64_t resting = 0;  // expected total quantity in the book
 
     for (OrderId id = 1; id <= 30'000; ++id) {

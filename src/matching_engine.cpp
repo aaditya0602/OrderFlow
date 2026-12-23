@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "orderflow/fast_order_book.hpp"
 #include "orderflow/order_book.hpp"
 
 namespace orderflow {
@@ -90,6 +91,8 @@ ExecutionEstimate estimateMarketOrder(const Book& book, Side side, std::uint64_t
 }
 
 template class MatchingEngine<OrderBook>;
-template ExecutionEstimate estimateMarketOrder<OrderBook>(const OrderBook&, Side, std::uint64_t);
+template class MatchingEngine<FastOrderBook>;
+template ExecutionEstimate estimateMarketOrder(const OrderBook&, Side, std::uint64_t);
+template ExecutionEstimate estimateMarketOrder(const FastOrderBook&, Side, std::uint64_t);
 
 }  // namespace orderflow

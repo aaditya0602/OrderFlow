@@ -28,7 +28,7 @@ struct ExecutionReport {
     Quantity remaining{};
     std::vector<Fill> fills;
 
-    std::int64_t notional() const;              // sum of price * quantity, in price units
+    std::int64_t notional() const;               // sum of price * quantity, in price units
     std::optional<double> averagePrice() const;  // price units; nullopt with no fills
 };
 
