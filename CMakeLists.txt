@@ -57,3 +57,34 @@ if(ORDERFLOW_BUILD_TESTS)
   orderflow_test(parser orderflow_itch_parser)
   orderflow_test(replay orderflow_replay_engine)
 endif()
+
+# ---- Benchmarks ----
+if(ORDERFLOW_BUILD_BENCHMARKS)
+  set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+  set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(googlebenchmark
+    URL https://github.com/google/benchmark/archive/refs/tags/v1.9.4.tar.gz)
+  FetchContent_MakeAvailable(googlebenchmark)
+  find_package(Threads REQUIRED)
+
+  # Recorded in every result file.
+  string(TOUPPER "${CMAKE_BUILD_TYPE}" orderflow_build_type)
+  string(STRIP "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${orderflow_build_type}}" orderflow_bench_flags)
+  if(ORDERFLOW_SANITIZE)
+    string(APPEND orderflow_bench_flags " -fsanitize=address,undefined")
+  endif()
+
+  function(orderflow_benchmark name)
+    add_executable(${name}_bench benchmarks/${name}_bench.cpp)
+    target_link_libraries(${name}_bench PRIVATE
+      orderflow_order_book orderflow_fast_order_book ${ARGN})
+    target_compile_definitions(${name}_bench PRIVATE
+      ORDERFLOW_BENCH_COMPILER="${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}"
+      ORDERFLOW_BENCH_FLAGS="${orderflow_bench_flags}")
+  endfunction()
+
+  orderflow_benchmark(order_book benchmark::benchmark)
+  orderflow_benchmark(replay orderflow_itch_parser benchmark::benchmark Threads::Threads)
+  orderflow_benchmark(latency)
+endif()
+# ---- End benchmarks ----
