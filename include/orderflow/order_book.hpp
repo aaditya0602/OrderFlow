@@ -51,12 +51,14 @@ private:
     };
     using Bids = std::map<Price, Level, std::greater<>>;
     using Asks = std::map<Price, Level>;
+    using Index = std::unordered_map<OrderId, std::list<Order>::iterator>;
 
     BookStatus reduceOrder(OrderId id, Quantity quantity);
+    void reduceEntry(Index::iterator entry, Quantity quantity);
 
     Bids bids_;
     Asks asks_;
-    std::unordered_map<OrderId, std::list<Order>::iterator> index_;
+    Index index_;
 };
 
 static_assert(OrderBookLike<OrderBook>);
