@@ -5,16 +5,16 @@ exchange matching, and measures both correctness and performance.
 
 Each phase ends with a check that can be run, not with a feature list.
 
-| Phase | Deliverable | Done when |
-|---|---|---|
-| 0. Foundation | Build, CI, frozen interfaces, this document | A clean checkout builds on Linux |
-| 1. Baseline book and matching | `OrderBook`, `MatchingEngine` | Unit tests pass under ASan and UBSan |
-| 2. Market data | ITCH 5.0 parser, frame reader | Every supported message decodes to the documented layout |
-| 3. Independent validation | Python reference engine, event generator | C++ and Python agree after every event on randomized streams |
-| 4. Replay | Replay engine, CLI, checkpoints | Repeated and resumed runs reach the same state hash |
-| 5. Performance | `FastOrderBook`, benchmarks, report | Fast book matches the baseline on every differential test, and results are reproducible |
-| 6. Analytics | Spread, depth, imbalance, execution cost | Reports regenerate from a single command |
-| 7. Real data | Full-day NASDAQ sample file, `perf` analysis | Zero rejected events on a recorded day; the performance report is updated with native Linux numbers |
+| Phase | Deliverable | Done when | Status |
+|---|---|---|---|
+| 0. Foundation | Build, CI, frozen interfaces, this document | A clean checkout builds on Linux | Done |
+| 1. Baseline book and matching | `OrderBook`, `MatchingEngine` | Unit tests pass under ASan and UBSan | Done |
+| 2. Market data | ITCH 5.0 parser, frame reader | Every supported message decodes to the documented layout | Done |
+| 3. Independent validation | Python reference engine, event generator | C++ and Python agree after every event on randomized streams | Done |
+| 4. Replay | Replay engine, CLI, checkpoints | Repeated and resumed runs reach the same state hash | Done |
+| 5. Performance | `FastOrderBook`, benchmarks, report | Fast book matches the baseline on every differential test, and results are reproducible | Done on WSL2 |
+| 6. Analytics | Spread, depth, imbalance, execution cost | Reports regenerate from a single command | Done on synthetic data |
+| 7. Real data | Full-day NASDAQ sample file, `perf` analysis | Zero rejected events on a recorded day; the performance report is updated with native Linux numbers | Next |
 
 ## Ground rules
 
