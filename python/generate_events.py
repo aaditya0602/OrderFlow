@@ -7,9 +7,10 @@ rest around it with an exponentially decaying distance (plus a thin long tail),
 never crossing the opposite best. Executions take the front order at the best
 price, on the side the mid has moved through, otherwise on a random side.
 
-Nothing here reads queue imbalance, so no predictive relationship is coded in.
-Any imbalance effect comes from mechanics only: a shorter queue at the touch is
-exhausted sooner, which moves the best price.
+No rule reads queue imbalance, but imbalance does predict the mid here, strongly.
+Orders and executions follow the hidden reference mid and the displayed book lags
+it, so imbalance reveals moves that are already decided. A shorter queue at the
+touch is also exhausted sooner. Neither effect is evidence about real markets.
 
 --active-orders is the target number of resting orders over all symbols.
 --invalid-rate is the fraction of book events that are edge cases: mostly
