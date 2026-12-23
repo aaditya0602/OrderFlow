@@ -1,0 +1,18 @@
+build*/
+.venv/
+__pycache__/
+.pytest_cache/
+.vscode/
+.idea/
+
+# Market data: never commit recorded exchange data
+data/*
+!data/README.md
+!data/synthetic/
+data/synthetic/*
+!data/synthetic/.gitkeep
+*.itch
+*.itch50
+*.gz
+
+python/analytics/output/
