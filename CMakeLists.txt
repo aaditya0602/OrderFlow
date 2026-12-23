@@ -31,6 +31,10 @@ orderflow_library(order_book)
 orderflow_library(fast_order_book)
 orderflow_library(matching_engine orderflow_order_book orderflow_fast_order_book)
 orderflow_library(itch_parser)
+orderflow_library(replay_engine orderflow_order_book orderflow_fast_order_book orderflow_itch_parser)
+
+add_executable(orderflow apps/orderflow_cli.cpp)
+target_link_libraries(orderflow PRIVATE orderflow_replay_engine orderflow_matching_engine)
 
 include(FetchContent)
 
@@ -51,4 +55,5 @@ if(ORDERFLOW_BUILD_TESTS)
   orderflow_test(fast_order_book orderflow_fast_order_book orderflow_order_book)
   orderflow_test(matching orderflow_matching_engine)
   orderflow_test(parser orderflow_itch_parser)
+  orderflow_test(replay orderflow_replay_engine)
 endif()
