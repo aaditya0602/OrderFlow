@@ -7,7 +7,7 @@ Measured on 2026-12-23 at commit `0dccb2d`. Raw output is in
 ## Summary
 
 - The optimized book is **2.1 to 3.7 times faster** than the baseline on the main workloads, with
-  about half the median latency and 23% to 54% of the P99.9 latency.
+  about half the median latency. Tail latency is also lower in every run, but by an amount that varies.
 - It **loses by 2.6 times** with about 48,000 price levels. The baseline's tree suits that case better.
 - Preallocation speeds up filling a book but makes no measurable difference once it is full.
 - Parsing accounts for roughly 25% to 40% of replay time with the fast book.
@@ -18,13 +18,13 @@ Measured on 2026-12-23 at commit `0dccb2d`. Raw output is in
 |---|---|
 | CPU | Intel Core Ultra 7 256V, 8 cores (4 performance, 4 low-power), laptop |
 | System | Windows 11, WSL2 kernel 6.6.87.2, Ubuntu 26.04 |
-| Power | **On battery, Balanced plan** |
+| Power | On battery, Balanced plan; repeated on mains, see below |
 | Compiler | GCC 15.2.0, `-O3 -DNDEBUG`, no `-march=native` |
 | Seed | 42 |
 | Repetitions | 5 (3 for 10M events); tables show medians |
 
 Treat the ratios between books as the result, not the absolute rates. WSL2 is a virtual machine
-on a hybrid laptop CPU that was running on battery, so absolute rates will differ elsewhere. All
+on a hybrid laptop CPU, so absolute rates will differ elsewhere. All
 data is synthetic. Order removals are uniformly random, which is harder on caches than a real feed.
 
 ## Throughput on pre-decoded events
@@ -60,6 +60,23 @@ median is 14.5 ns.
 
 Maxima are not compared. They reached 175 to 435 µs for every book, and the empty timer loop alone
 reached 154 µs, so they show host scheduling rather than the book.
+
+## Repeat on mains power
+
+The suite was run again on mains power, with a download of about 0.5 MB/s in the background
+([raw output](../benchmarks/results/mains)). Power was not the limiting factor: the median throughput
+change was under 1%, with single rows between -20% and +18%. The fast book was 2.2 to 3.5 times faster.
+
+Tail latency was less stable than throughput:
+
+| Workload | Book | P99.9, first run | P99.9, second run |
+|---|---|---:|---:|
+| Balanced | baseline | 567 | 667 |
+| Balanced | fast | 305 | 506 |
+| Cancel burst | baseline | 895 | 1,236 |
+| Cancel burst | fast | 204 | 296 |
+
+The order of the two books is the same in both runs. The size of the P99.9 gap is not reliable on this machine.
 
 ## Memory
 
@@ -128,5 +145,5 @@ the best price and expensive when it is spread evenly over tens of thousands of 
 
 - Recorded market data. Real order lifetimes, price distributions and instrument activity will differ.
 - Native Linux with `perf`: cache misses, branch misses, and pinned cores.
-- Mains power with a fixed clock.
+- A fixed clock.
 - Replay from disk. The replay benchmark reads from memory.
