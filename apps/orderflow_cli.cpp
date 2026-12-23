@@ -7,6 +7,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -28,6 +29,7 @@ constexpr std::string_view kUsage =
     "                             [--max-events N] [--trace OUT.csv] [--samples OUT.csv]\n"
     "                             [--levels N] [--every K] [--checkpoint-out FILE]\n"
     "                             [--resume FILE]\n"
+    "       orderflow extract FILE SYM OUT    (messages of one security, still framed ITCH)\n"
     "       orderflow match    (commands on stdin)\n"
     "         limit buy|sell ID QTY PRICE | market buy|sell ID QTY | cancel ID | book\n";
 
@@ -324,6 +326,31 @@ int replay(const Args& args) {
     return 0;
 }
 
+int extract(const std::string& input, const std::string& symbol, const std::string& output) {
+    std::ifstream in = openInput(input);
+    std::ofstream out = openOutput(output, input);
+    ItchFrameReader reader(in);
+    ItchParser parser;
+    Event event;
+    std::uint64_t messages = 0;
+    for (std::span<const std::byte> message; reader.next(message);) {
+        if (parser.parse(message, event) == ParseStatus::Malformed) continue;
+        if (message.size() < 3) continue;
+        const auto locate = static_cast<InstrumentId>(std::to_integer<unsigned>(message[1]) << 8 |
+                                                      std::to_integer<unsigned>(message[2]));
+        if (parser.symbol(locate) != symbol) continue;
+        out.put(static_cast<char>(message.size() >> 8)).put(static_cast<char>(message.size()));
+        out.write(reinterpret_cast<const char*>(message.data()),
+                  static_cast<std::streamsize>(message.size()));
+        ++messages;
+    }
+    closeOutput(out, output);
+    if (reader.truncated()) std::cerr << "warning: input is truncated: " << input << '\n';
+    if (messages == 0) throw std::runtime_error("unknown symbol: " + symbol);
+    std::cout << "messages: " << messages << '\n';
+    return 0;
+}
+
 template <OrderBookLike Book>
 void printBook(const Book& book) {
     constexpr std::size_t kDepth = 10;
@@ -390,7 +417,9 @@ int main(int argc, char** argv) {
     const std::vector<std::string> args(argv + (argc > 0 ? 1 : 0), argv + argc);
     try {
         if (args.size() == 1 && args[0] == "match") return match<OrderBook>();
-        if (args.empty() || args[0] != "replay") throw UsageError("expected replay or match");
+        if (args.size() == 4 && args[0] == "extract") return extract(args[1], args[2], args[3]);
+        if (args.empty() || args[0] != "replay")
+            throw UsageError("expected replay, extract FILE SYM OUT, or match");
         const Args options = parseReplayArgs({args.begin() + 1, args.end()});
         return options.baseline ? replay<OrderBook>(options) : replay<FastOrderBook>(options);
     } catch (const UsageError& error) {

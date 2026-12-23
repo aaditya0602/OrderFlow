@@ -9,8 +9,10 @@ Listing: <https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/> (reachable on 2026-12-23).
 
 - Files are gzip-compressed. Names include `01302019.NASDAQ_ITCH50.gz` and `S121825-v50.txt.gz`.
 - The full-day ITCH 5.0 files listed on that date were about 3.5 GB to 18 GB compressed (assuming
-  the listed sizes are bytes). Decompressed files are larger; their size was not checked.
-- Some entries have a `.md5sum` file next to them; several of those have no data file.
+  the listed sizes are bytes). `12302019.NASDAQ_ITCH50.gz`,
+  the smallest full day, is 3.5 GB compressed and 8.3 GB decompressed.
+- Some entries have a `.md5sum` file next to them; several of those have no data file, and
+  the one for `12302019.NASDAQ_ITCH50.gz` returned 404.
 - The listing page shows no license or terms of use. Which NASDAQ terms apply was not verified.
 
 Decompress before use; `ItchFrameReader` does not read gzip:

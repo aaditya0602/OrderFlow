@@ -32,3 +32,8 @@ jobs:
         run: python -m pytest -q python
       - name: Differential test, C++ against the Python reference
         run: python python/differential_test.py --cli build/orderflow --runs 10 --events 3000
+      - name: Extract one security and spot check it
+        run: |
+          python python/generate_events.py demo.itch --events 50000 --seed 9
+          build/orderflow extract demo.itch BBB bbb.itch
+          python python/spot_check.py bbb.itch --cli build/orderflow --points 1000 10000

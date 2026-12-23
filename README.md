@@ -66,6 +66,7 @@ for 100 times faster), per-event traces (`--trace`), and checkpoints (`--checkpo
 | Unit tests | Every operation, rejection reason, message layout and matching rule |
 | Lockstep fuzzing | Both C++ books after every operation, including invalid ones and id collisions |
 | Differential test | Both C++ books against a Python reference written from the interface contract only, comparing a hash of the full book after every event |
+| Recorded day | 263M real events with no rejections, both books equal mid-session, six securities checked against Python |
 | Checkpoints | Stopping and resuming gives the same state as an uninterrupted run |
 | Sanitizers | All C++ tests under AddressSanitizer and UndefinedBehaviorSanitizer in CI |
 
@@ -82,9 +83,10 @@ data/               how to obtain market data; none is stored here
 
 ## Status
 
-The engine has been tested on synthetic data only. Replaying a recorded NASDAQ session
-is the next step, see the [roadmap](docs/roadmap.md). Analytics results on synthetic
-data describe the generator, not a market.
+The engine has replayed a full recorded NASDAQ day: 263 million book events across 8,892
+securities with none rejected, see [docs/recorded_session.md](docs/recorded_session.md).
+Hardware-counter profiling on native Linux is still open, see the [roadmap](docs/roadmap.md).
+Analytics results on synthetic data describe the generator, not a market.
 
 ## License
 

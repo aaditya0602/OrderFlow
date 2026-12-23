@@ -10,7 +10,9 @@ Measured on 2026-12-23 at commit `0dccb2d`. Raw output is in
   about half the median latency. Tail latency is also lower in every run, but by an amount that varies.
 - It **loses by 2.6 times** with about 48,000 price levels. The baseline's tree suits that case better.
 - Preallocation speeds up filling a book but makes no measurable difference once it is full.
-- Parsing accounts for roughly 25% to 40% of replay time with the fast book.
+- A **recorded full day is far slower per event** than these synthetic workloads: about 167 ns in the fast book
+  and 466 ns in the baseline. See [recorded_session.md](recorded_session.md).
+- Parsing accounts for roughly 25% to 40% of synthetic replay time with the fast book.
 
 ## Setup
 
@@ -143,7 +145,5 @@ the best price and expensive when it is spread evenly over tens of thousands of 
 
 ## Not yet measured
 
-- Recorded market data. Real order lifetimes, price distributions and instrument activity will differ.
 - Native Linux with `perf`: cache misses, branch misses, and pinned cores.
 - A fixed clock.
-- Replay from disk. The replay benchmark reads from memory.
