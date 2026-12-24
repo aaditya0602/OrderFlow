@@ -255,6 +255,12 @@ TEST_P(FastOrderBookFuzz, MatchesBaseline) {
     std::vector<OrderId> known;  // may contain dead ids, which are then invalid operations
     bool filling = true;
     std::size_t rejected = 0;
+    // Events in flight between prefetch stages while the book changes under them.
+    struct Upcoming {
+        Event event;
+        std::uint32_t hint{};
+    };
+    Upcoming upcoming[FastOrderBook::kPrefetchStages];
 
     for (int i = 0; i < p.operations; ++i) {
         const std::size_t active = books.slow().orderCount();
@@ -288,6 +294,12 @@ TEST_P(FastOrderBookFuzz, MatchesBaseline) {
                 case 2: e.id = known.empty() ? e.id : known[below(known.size())]; break;
                 case 3: e.new_id = known.empty() ? e.id : known[below(known.size())]; break;
             }
+        }
+
+        upcoming[i % FastOrderBook::kPrefetchStages] = {e};
+        for (int stage = 0; stage < FastOrderBook::kPrefetchStages && stage <= i; ++stage) {
+            Upcoming& next = upcoming[(i - stage) % FastOrderBook::kPrefetchStages];
+            books.fast().prefetch(next.event, stage, next.hint);
         }
 
         const BookStatus status = books.apply(e);

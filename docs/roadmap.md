@@ -13,7 +13,7 @@ Each phase ends with a check that can be run, not with a feature list.
 | 3. Independent validation | Python reference engine, event generator | C++ and Python agree after every event on randomized streams | Done |
 | 4. Replay | Replay engine, CLI, checkpoints | Repeated and resumed runs reach the same state hash | Done |
 | 5. Performance | `FastOrderBook`, benchmarks, report | Fast book matches the baseline on every differential test, and results are reproducible | Done on WSL2 |
-| 6. Analytics | Spread, depth, imbalance, execution cost | Reports regenerate from a single command | Done on synthetic data |
+| 6. Analytics | Spread, depth, imbalance, execution cost | Reports regenerate from a single command | Done, on synthetic and recorded data |
 | 7. Real data | Full-day NASDAQ sample file, `perf` analysis | Zero rejected events on a recorded day; the performance report is updated with native Linux numbers | Recorded day done, see [recorded_session.md](recorded_session.md); `perf` on native Linux open |
 
 ## Ground rules

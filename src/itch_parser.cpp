@@ -125,6 +125,7 @@ bool ItchFrameReader::ensure(std::size_t bytes) {
     if (end_ - begin_ >= bytes) return true;
     std::memmove(buffer_.data(), buffer_.data() + begin_, end_ - begin_);
     end_ -= begin_;
+    peek_ -= begin_;
     begin_ = 0;
     if (buffer_.size() < bytes) buffer_.resize(bytes);
     while (end_ < bytes && in_) {
@@ -148,14 +149,24 @@ bool ItchFrameReader::next(std::span<const std::byte>& message) {
     }
     message = {buffer_.data() + begin_ + 2, length};
     begin_ += 2 + length;
+    peek_ = std::max(peek_, begin_);
     offset_ += 2 + length;
+    return true;
+}
+
+bool ItchFrameReader::peek(std::span<const std::byte>& message) {
+    if (end_ - peek_ < 2) return false;
+    const std::size_t length = load16(buffer_.data() + peek_);
+    if (length == 0 || end_ - peek_ < 2 + length) return false;
+    message = {buffer_.data() + peek_ + 2, length};
+    peek_ += 2 + length;
     return true;
 }
 
 void ItchFrameReader::seek(std::uint64_t offset) {
     in_.clear();
     in_.seekg(static_cast<std::streamoff>(offset));
-    begin_ = end_ = 0;
+    begin_ = peek_ = end_ = 0;
     offset_ = offset;
     truncated_ = false;
 }

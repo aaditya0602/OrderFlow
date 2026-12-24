@@ -142,6 +142,41 @@ std::size_t FastOrderBook::findSlot(OrderId id) const {
     return slot;
 }
 
+void FastOrderBook::prefetch(const Event& e, int stage, std::uint32_t& hint) const {
+    const auto load = [](const auto& pool, std::size_t index) {
+        if (index < pool.size()) __builtin_prefetch(pool.data() + index);
+    };
+    if (stage == 0) {
+        load(slots_, hashId(e.id) >> hash_shift_);
+        if (e.type == EventType::Replace) load(slots_, hashId(e.new_id) >> hash_shift_);
+        hint = kNil;
+    } else if (e.type == EventType::Add) {
+        const Ladder& rungs = ladder(e.side);
+        if (stage == 1) {
+            load(nodes_, free_node_);
+            load(rungs, rungs.size() - 1);
+        } else if (stage == 2) {
+            const std::size_t position = findRung(rungs, rankOf(e.side, e.price));
+            if (position < rungs.size()) hint = rungs[position].level;
+            load(levels_, hint);
+        } else if (hint < levels_.size()) {
+            load(nodes_, levels_[hint].tail);
+        }
+    } else if (stage == 1) {
+        // Only the hash is compared, as the id would have to be read from the node.
+        const std::uint32_t hash = hashId(e.id);
+        std::size_t slot = hash >> hash_shift_;
+        while (slots_[slot].node != kNil && slots_[slot].hash != hash)
+            slot = (slot + 1) & (slots_.size() - 1);
+        hint = slots_[slot].node;
+        load(nodes_, hint);
+    } else if (stage == 2 && hint < nodes_.size()) {
+        load(levels_, nodes_[hint].level);
+        load(nodes_, nodes_[hint].prev);
+        load(nodes_, nodes_[hint].next);
+    }
+}
+
 // Closes the gap instead of leaving a tombstone, so probe lengths do not degrade
 // over a long session.
 void FastOrderBook::eraseSlot(std::size_t hole) {
@@ -179,9 +214,18 @@ void FastOrderBook::resize(std::size_t capacity) {
     slots_ = std::move(slots);
 }
 
-// Position of the first rung with at least this rank.
+// Position of the first rung with at least this rank. Searches from the touch in
+// doubling steps, because that is where most orders arrive.
 std::size_t FastOrderBook::findRung(const Ladder& ladder, Price rank) {
-    const auto it = std::lower_bound(ladder.begin(), ladder.end(), rank,
+    std::size_t end = ladder.size();  // rungs from here on have at least this rank
+    std::size_t step = 1;
+    while (step <= end && ladder[end - step].rank >= rank) {
+        end -= step;
+        step *= 2;
+    }
+    const std::size_t begin = step <= end ? end - step + 1 : 0;
+    const auto it = std::lower_bound(ladder.begin() + static_cast<std::ptrdiff_t>(begin),
+                                     ladder.begin() + static_cast<std::ptrdiff_t>(end), rank,
                                      [](const Rung& rung, Price r) { return rung.rank < r; });
     return static_cast<std::size_t>(it - ladder.begin());
 }

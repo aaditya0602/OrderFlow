@@ -71,6 +71,7 @@ private:
     // Next book event that passes the filter, after waiting for its time if paced.
     bool nextEvent(Event& event);
     void pace(Timestamp timestamp);
+    void prefetchUpcoming();
 
     Book& bookFor(InstrumentId instrument) {
         auto& slot = books_[instrument];
@@ -84,6 +85,22 @@ private:
     ReplayOptions options_;
     ReplayStats stats_;
     std::vector<std::unique_ptr<Book>> books_;  // indexed by locate code
+
+    // Consecutive events usually belong to different books, so most of them miss the
+    // cache. For books that support it, the next messages are decoded early, only to
+    // prefetch what they will touch.
+    static constexpr std::uint64_t kPrefetchStep = 3;  // messages between two stages
+    static constexpr std::size_t kUpcoming = 16;       // more than the distance looked ahead
+    struct Upcoming {
+        const Book* book{};  // null if there is nothing to prefetch
+        Event event;
+        std::uint32_t hint{};
+    };
+    std::array<Upcoming, kUpcoming> upcoming_{};  // ring, indexed by message number
+    std::uint64_t consumed_{};
+    std::uint64_t peeked_{};
+    ItchParser peek_parser_;  // keeps the statistics of parser_ exact
+
     std::optional<Timestamp> pace_origin_;
     std::chrono::steady_clock::time_point pace_start_;
 };

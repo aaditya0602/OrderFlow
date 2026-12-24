@@ -53,6 +53,11 @@ The sorted vector is a deliberate trade. Activity concentrates at the best price
 only the last few entries move. With tens of thousands of price levels per side the tree
 wins; the performance report shows where.
 
+A full feed jumps between thousands of books, so most events touch memory that is not in
+cache. `ReplayEngine` therefore decodes a few messages ahead and lets `FastOrderBook`
+prefetch what they will need. This only reads: a prefetch based on outdated state is
+wasted, never wrong. [recorded_session.md](recorded_session.md) has the measured effect.
+
 `OrderBook` is move-only because its id index holds iterators into its own lists.
 
 ## Prices, time and order

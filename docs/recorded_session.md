@@ -29,22 +29,45 @@ were also compared in the middle of the day.
 
 ## Speed
 
-Single runs, reading the decompressed file from the WSL2 disk, on mains power.
+Reading the decompressed file from the WSL2 disk, on mains power, with the file's pages dropped from memory
+before each run. Two alternating runs of each program, both shown.
 
 | | Fast | Baseline |
 |---|---:|---:|
-| Wall time | 77 s | 157 s |
-| Events per second | 3.4M | 1.7M |
-| CPU time in user code | 47.7 s | 126.4 s |
-| CPU time in the kernel, mostly reading the file | 29.0 s | 27.6 s |
+| Wall time | 45 s, 46 s | 131 s, 138 s |
+| Events per second | 5.8M, 5.7M | 2.0M, 1.9M |
+| CPU time in user code | 40.5 s, 40.9 s | 127.6 s, 134.3 s |
+| CPU time in the kernel, mostly reading the file | 4.1 s, 4.7 s | 3.6 s, 3.6 s |
 
-Framing and parsing alone took 3.8 s of user time, about 14 ns per message. That leaves about 167 ns per event
-for the fast book and 466 ns for the baseline, a ratio of 2.8.
+Framing and parsing alone took 3.8 s of user time, about 14 ns per message. That leaves about 140 ns per event
+for the fast book and 480 ns for the baseline, a ratio of 3.4.
 
-**This is much slower per event than the synthetic benchmarks**, where the fast book needs 25 to 80 ns. A real
-day interleaves thousands of books with 1.8 million resting orders between them, so most events probably touch
-memory that is not in cache. That explanation was not verified with hardware counters. The synthetic
-benchmarks measure one busy book and should not be read as full-feed rates.
+**This is still much slower per event than the synthetic benchmarks**, where the fast book needs 25 to 80 ns. A
+real day interleaves thousands of books with 1.8 million resting orders between them. The synthetic benchmarks
+measure one busy book and should not be read as full-feed rates.
+
+### What made it faster
+
+The first version took 62 to 77 s with the fast book over three runs. Three changes brought it to 46 s, with the
+same final state, the same state in the middle of the day and a byte-identical checkpoint:
+
+- **Dropping pages after reading them.** The file is larger than the machine's memory. Once the page cache was
+  full, the kernel spent most of its time making room. Reading the whole file, without processing it, went from
+  15.0 s to 4.6 s. The baseline gains from this too: its one earlier run took 157 s.
+- **Prefetching.** Consecutive events usually belong to different books. The replay engine now looks up to 15
+  messages ahead and asks the processor to load what they will touch, in four steps: id index, order, price level,
+  neighbouring orders. This never changes a book. Only the fast book supports it, because its data can be located
+  without following pointers through a tree.
+- **Searching for a price from the best price outwards**, instead of over the whole side.
+
+On the first 60 million events, held in memory, the search alone reduced user time by about 6%, and search and
+prefetching together by about 25%. In a sampling profile, the share of samples in the id lookup fell from 34% to
+4%. Lookups were already short, 72% ending at the first slot, so that time was spent waiting for memory. This
+fits cache misses as the main cost, but hardware counters are needed to confirm it.
+
+Two further ideas made no measurable difference and were left out: prefetching more of the price ladder, and
+prefetching the new price level of a replaced order. Huge pages (`GLIBC_TUNABLES=glibc.malloc.hugetlb=1`) gave a
+few percent more without any code change, and are not used in the numbers above.
 
 ## Three securities, 09:30 to 16:00
 

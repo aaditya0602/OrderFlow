@@ -55,6 +55,10 @@ public:
     // Next message, valid until the following call. False at end of input.
     bool next(std::span<const std::byte>& message);
 
+    // Walks ahead of next() through messages that are already buffered, without
+    // consuming them or reading input. False if there are none for now.
+    bool peek(std::span<const std::byte>& message);
+
     // Stream offset of the next unread frame, for checkpoints.
     std::uint64_t offset() const { return offset_; }
     void seek(std::uint64_t offset);
@@ -68,6 +72,7 @@ private:
     std::istream& in_;
     std::vector<std::byte> buffer_;
     std::size_t begin_{};
+    std::size_t peek_{};  // never before begin_
     std::size_t end_{};
     std::uint64_t offset_{};
     bool truncated_{};

@@ -1,3 +1,6 @@
+#include <fcntl.h>
+#include <unistd.h>
+
 #include <charconv>
 #include <chrono>
 #include <cstdio>
@@ -145,6 +148,34 @@ std::ifstream openInput(const std::string& path) {
     return in;
 }
 
+// A file read once from start to end. Tells the kernel to drop pages that have been
+// read: once a file larger than memory has filled the page cache, making room for
+// each new page costs far more than reading it.
+class SequentialFile : public std::filebuf {
+public:
+    explicit SequentialFile(const std::string& path) : fd_(::open(path.c_str(), O_RDONLY)) {
+        if (fd_ < 0 || std::filesystem::is_directory(path) ||
+            !open(path, std::ios::in | std::ios::binary)) {
+            if (fd_ >= 0) ::close(fd_);
+            throw std::runtime_error("cannot read " + path);
+        }
+    }
+    ~SequentialFile() override { ::close(fd_); }
+
+protected:
+    std::streamsize xsgetn(char* out, std::streamsize count) override {
+        const std::streamsize got = std::filebuf::xsgetn(out, count);
+        const std::streamoff position = pubseekoff(0, std::ios::cur, std::ios::in);
+#ifdef POSIX_FADV_DONTNEED
+        if (position > 0) ::posix_fadvise(fd_, 0, position, POSIX_FADV_DONTNEED);
+#endif
+        return got;
+    }
+
+private:
+    int fd_;  // the page cache belongs to the file, so a second descriptor is enough
+};
+
 // Refuses to truncate the file being replayed.
 std::ofstream openOutput(const std::string& path, const std::string& input) {
     std::error_code error;
@@ -263,7 +294,8 @@ void printSummary(const ReplayEngine<Book>& engine) {
 
 template <OrderBookLike Book>
 int replay(const Args& args) {
-    std::ifstream in = openInput(args.file);
+    SequentialFile file(args.file);
+    std::istream in(&file);
     ReplayEngine<Book> engine(in, args.replay);
     if (!args.resume.empty()) {
         std::ifstream checkpoint = openInput(args.resume);
@@ -327,7 +359,8 @@ int replay(const Args& args) {
 }
 
 int extract(const std::string& input, const std::string& symbol, const std::string& output) {
-    std::ifstream in = openInput(input);
+    SequentialFile file(input);
+    std::istream in(&file);
     std::ofstream out = openOutput(output, input);
     ItchFrameReader reader(in);
     ItchParser parser;

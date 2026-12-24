@@ -50,6 +50,14 @@ public:
     std::size_t orderCount() const { return order_count_; }
     std::size_t levelCount(Side side) const { return ladder(side).size(); }
 
+    // Loads what `e` will touch into the cache, without changing the book. Each
+    // stage reads what the one before it requested, so call stages 0 to
+    // kPrefetchStages - 1 in order, with other work in between. Events applied in the
+    // meantime can only make the guess useless, not wrong. `hint` carries what was
+    // found from one stage to the next.
+    static constexpr int kPrefetchStages = 4;
+    void prefetch(const Event& e, int stage, std::uint32_t& hint) const;
+
     // Active orders the book can hold before it has to grow.
     std::size_t capacity() const { return nodes_.size(); }
 

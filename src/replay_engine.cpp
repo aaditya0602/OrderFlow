@@ -88,6 +88,7 @@ bool ReplayEngine<Book>::nextEvent(Event& event) {
     std::span<const std::byte> message;
     while (reader_.next(message)) {
         ++stats_.messages;
+        prefetchUpcoming();
         if (parser_.parse(message, event) != ParseStatus::Event) continue;
         if (options_.symbol && parser_.symbol(event.instrument) != *options_.symbol) {
             ++stats_.filtered;
@@ -99,6 +100,36 @@ bool ReplayEngine<Book>::nextEvent(Event& event) {
         return true;
     }
     return false;
+}
+
+// Called once per message, right after it was taken from the reader.
+template <OrderBookLike Book>
+void ReplayEngine<Book>::prefetchUpcoming() {
+    if constexpr (requires(const Book& book, const Event& e, std::uint32_t hint) {
+                      book.prefetch(e, 0, hint);
+                  }) {
+        constexpr std::uint64_t kDistance = kPrefetchStep * (Book::kPrefetchStages + 1);
+        static_assert(kDistance < kUpcoming);
+        ++consumed_;
+        peeked_ = std::max(peeked_, consumed_);
+        std::span<const std::byte> message;
+        while (peeked_ < consumed_ + kDistance && reader_.peek(message)) {
+            Upcoming& next = upcoming_[peeked_++ % kUpcoming];
+            next.book = nullptr;
+            if (peek_parser_.parse(message, next.event) != ParseStatus::Event) continue;
+            next.book = books_[next.event.instrument].get();
+            if (!next.book) continue;
+            for (std::size_t line = 0; line < sizeof(Book); line += 64)
+                __builtin_prefetch(reinterpret_cast<const char*>(next.book) + line);
+        }
+        for (int stage = 0; stage < Book::kPrefetchStages; ++stage) {
+            const std::uint64_t ahead =
+                consumed_ +
+                kPrefetchStep * static_cast<std::uint64_t>(Book::kPrefetchStages - stage) - 1;
+            Upcoming& next = upcoming_[ahead % kUpcoming];
+            if (ahead < peeked_ && next.book) next.book->prefetch(next.event, stage, next.hint);
+        }
+    }
 }
 
 template <OrderBookLike Book>
@@ -238,6 +269,7 @@ void ReplayEngine<Book>::loadCheckpoint(std::istream& in) {
     books_ = std::move(books);
     stats_ = stats;
     pace_origin_.reset();
+    consumed_ = peeked_ = 0;
 }
 
 template class ReplayEngine<OrderBook>;

@@ -236,6 +236,35 @@ TEST_P(FrameReader, ReadsAllFramesAndSeeks) {
     }
 }
 
+TEST_P(FrameReader, PeekWalksAheadWithoutConsuming) {
+    // The zero length ends the session, so the frame after it must not be seen.
+    std::istringstream in(stream() + std::string(2, '\0') + stream());
+    ItchFrameReader reader(in, GetParam());
+    const auto want = payloads();
+    std::span<const std::byte> got;
+    EXPECT_FALSE(reader.peek(got));  // nothing is buffered yet
+
+    for (int pass = 0; pass < 2; ++pass) {
+        std::size_t peeked = 0;
+        for (std::size_t i = 0; i < want.size(); ++i) {
+            const std::uint64_t offset = reader.offset();
+            ASSERT_TRUE(nextEquals(reader, want[i]));
+            EXPECT_EQ(reader.offset(), offset + 2 + want[i].size());
+            peeked = std::max(peeked, i + 1);
+            for (const std::uint64_t after = reader.offset(); reader.peek(got); ++peeked) {
+                ASSERT_LT(peeked, want.size());
+                EXPECT_EQ(Bytes(got.begin(), got.end()), want[peeked]);
+                EXPECT_EQ(reader.offset(), after);
+            }
+        }
+        if (GetParam() >= stream().size()) {
+            EXPECT_EQ(peeked, want.size());
+        }
+        EXPECT_FALSE(reader.next(got));
+        reader.seek(0);
+    }
+}
+
 TEST_P(FrameReader, Truncation) {
     const std::string first = frame(payload(20, 7));
     // Cut inside the second length prefix, right after it, and inside the body.

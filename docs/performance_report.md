@@ -10,8 +10,8 @@ Measured on 2026-12-23 at commit `0dccb2d`. Raw output is in
   about half the median latency. Tail latency is also lower in every run, but by an amount that varies.
 - It **loses by 2.6 times** with about 48,000 price levels. The baseline's tree suits that case better.
 - Preallocation speeds up filling a book but makes no measurable difference once it is full.
-- A **recorded full day is far slower per event** than these synthetic workloads: about 167 ns in the fast book
-  and 466 ns in the baseline. See [recorded_session.md](recorded_session.md).
+- A **recorded full day is far slower per event** than these synthetic workloads: about 140 ns in the fast book
+  and 480 ns in the baseline. See [recorded_session.md](recorded_session.md).
 - Parsing accounts for roughly 25% to 40% of synthetic replay time with the fast book.
 
 ## Setup
@@ -128,6 +128,13 @@ by 3% to 34%. The baseline changes by -11% to +20%. Removing an order from the f
 Final books match the single-threaded run. Speedups above the thread count are likely
 because each core then holds fewer books in its own cache, but that was not verified. A real feed has very uneven
 activity per instrument and would scale worse.
+
+## Later change to the price search
+
+The results in this report predate a change to how the fast book finds a price level: it now searches from the
+best price outwards. Six alternating repetitions per version of the 1M event and depth benchmarks showed medians
+between -4% and +10%, and 45,000 ticks of depth at -2%. The tables were not replaced, as no conclusion changes.
+Prefetching is part of the replay engine and does not affect these benchmarks.
 
 ## Where the fast book loses
 
